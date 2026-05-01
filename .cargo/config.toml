@@ -1,0 +1,10 @@
+[target.x86_64-unknown-uefi]
+rustflags = [
+    "-C", "link-arg=/subsystem:efi_application",
+    "-C", "link-arg=/entry:efi_main",
+    "-C", "panic=abort",
+]
+
+[alias]
+build-bl = "build --package bootloader --target x86_64-unknown-uefi"
+xtask = "run --package xtask --"

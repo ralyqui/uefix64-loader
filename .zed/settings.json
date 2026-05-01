@@ -1,0 +1,13 @@
+{
+  "lsp": {
+    "rust-analyzer": {
+      "initialization_options": {
+        "check": {
+          "allTargets": false,
+          "command": "check",
+          "extraArgs": ["--target", "x86_64-unknown-uefi"],
+        },
+      },
+    },
+  },
+}
