@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use fatfs::{FileSystem, FormatVolumeOptions, FsOptions, format_volume};
 use fscommon::StreamSlice;
-use gpt::{GptConfig, partition_types};
+use gptman::{GPT, GPTPartitionEntry};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::process::Command;
@@ -34,16 +34,28 @@ fn build_bootloader() -> Result<()> {
 }
 
 fn create_disk_image(path: &str) -> Result<()> {
-    let f = File::create(path)?;
-    f.set_len(128 * 1024 * 1024)?;
+    let mut f = File::create(path)?;
+    let img_size = 128 * 1024 * 1024;
+    f.set_len(img_size)?;
 
-    let mut gpt = GptConfig::new()
-        .writable(true)
-        .initialized(false)
-        .create_from_device(Box::new(f), None)?;
+    let mut gpt = GPT::new_from(&mut f, 512, [0xaf; 16])?;
 
-    gpt.add_partition("ESP", 62 * 1024 * 1024, partition_types::EFI, 0, None)?;
-    gpt.write()?;
+    let part_size_sectors = (62 * 1024 * 1024) / 512;
+    let start_lba = gpt.header.first_usable_lba;
+
+    gpt[1] = GPTPartitionEntry {
+        partition_type_guid: [
+            0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0x1d, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e,
+            0xc9, 0x3b,
+        ],
+        unique_partition_guid: [0xbc; 16],
+        starting_lba: start_lba,
+        ending_lba: start_lba + part_size_sectors - 1,
+        attribute_bits: 0,
+        partition_name: "ESP".into(),
+    };
+
+    gpt.write_into(&mut f)?;
 
     println!("Disk created");
     Ok(())
@@ -53,14 +65,16 @@ fn inject_bootloader(img_path: &str, efi_path: &str) -> Result<()> {
     let mut f = OpenOptions::new().read(true).write(true).open(img_path)?;
 
     let (offset, size) = {
-        let gpt = GptConfig::new().open_from_device(Box::new(&f))?;
-        let part = gpt
-            .partitions()
-            .get(&1)
-            .context("Partition table is empty")?;
+        let gpt = GPT::find_from(&mut f)?;
+        let part = &gpt[1];
+
+        if part.is_unused() {
+            return Err(anyhow::anyhow!("Partition 1 is unused"));
+        }
+
         (
-            part.first_lba * 512,
-            (part.last_lba - part.first_lba + 1) * 512,
+            part.starting_lba * 512,
+            (part.ending_lba - part.starting_lba + 1) * 512,
         )
     };
 

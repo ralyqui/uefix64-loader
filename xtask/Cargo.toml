@@ -10,6 +10,6 @@ path = "src/run.rs"
 [dependencies]
 anyhow = "1.0"
 clap = { version = "4.0", features = ["derive"] }
-gpt = "3.0"
 fatfs = "0.3.6"
 fscommon = "0.1"
+gptman = "3.1.1"
