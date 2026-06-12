@@ -11,7 +11,6 @@ use uefi::{Status, allocator, entry};
 fn main() -> Status {
     uefi::helpers::init().unwrap();
 
-    log::info!("Boot success!");
     uefi::println!("booted");
     uefi::boot::stall(core::time::Duration::from_secs(10));
 
