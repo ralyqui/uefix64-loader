@@ -3,7 +3,7 @@ use fatfs::{FileSystem, FormatVolumeOptions, FsOptions, format_volume};
 use fscommon::StreamSlice;
 use gptman::{GPT, GPTPartitionEntry};
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::process::Command;
 
 const DISK_IMG_PATH: &str = "disk.img";
@@ -15,6 +15,7 @@ fn main() -> Result<()> {
         DISK_IMG_PATH,
         "target/x86_64-unknown-uefi/debug/bootloader.efi",
     )?;
+
     run_qemu(DISK_IMG_PATH)?;
     Ok(())
 }
@@ -45,7 +46,7 @@ fn create_disk_image(path: &str) -> Result<()> {
 
     gpt[1] = GPTPartitionEntry {
         partition_type_guid: [
-            0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0x1d, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e,
+            0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e,
             0xc9, 0x3b,
         ],
         unique_partition_guid: [0xbc; 16],
@@ -55,9 +56,26 @@ fn create_disk_image(path: &str) -> Result<()> {
         partition_name: "ESP".into(),
     };
 
+    write_mbr(&f, &img_size)?;
     gpt.write_into(&mut f)?;
 
     println!("Disk created");
+    Ok(())
+}
+
+fn write_mbr(mut f: &File, img_size: &u64) -> Result<()> {
+    f.seek(SeekFrom::Start(0))?;
+    let mut mbr = [0u8; 512];
+    let size_lba = ((img_size / 512) - 1) as u32;
+
+    mbr[450] = 0xEE;
+    mbr[454] = 0x01;
+    mbr[458..462].copy_from_slice(&size_lba.to_le_bytes());
+    mbr[510] = 0x55;
+    mbr[511] = 0xAA;
+
+    f.write_all(&mbr)?;
+
     Ok(())
 }
 
@@ -93,6 +111,7 @@ fn inject_bootloader(img_path: &str, efi_path: &str) -> Result<()> {
     let mut buffer = Vec::new();
     src.read_to_end(&mut buffer)?;
     dest.write_all(&buffer)?;
+    let _ = dest.flush();
 
     println!("Finished fs setup with bootloader .efi");
     Ok(())
@@ -104,7 +123,7 @@ fn run_qemu(img_path: &str) -> Result<()> {
             "-bios",
             "OVMF.fd",
             "-drive",
-            &format!("format=raw,file={}", img_path),
+            &format!("format=raw,file={},file.locking=off", img_path),
             "-net",
             "none",
         ])
