@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 uefi = {version = "0.37.0", features = ["alloc"]}
+xmas-elf = "0.10.0"

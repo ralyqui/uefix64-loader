@@ -1,18 +1,43 @@
 #![no_std]
 #![no_main]
 
+mod acpi;
+
 #[global_allocator]
 static GLOBAL_ALLOC: allocator::Allocator = allocator::Allocator;
 
 use core::panic::PanicInfo;
-use uefi::{Status, allocator, entry};
+use uefi::{Status, allocator, boot, entry};
+
+fn load_kernel() {
+    use uefi::CString16;
+
+    let Ok(fs_proto) = uefi::boot::get_image_file_system(boot::image_handle()) else {
+        uefi::println!("Couldn't get image fs");
+        return;
+    };
+
+    let mut fs = uefi::fs::FileSystem::new(fs_proto);
+    let path = "kernel.elf";
+    let path: CString16 = CString16::try_from(path).unwrap();
+
+    match fs.read(path.as_ref()) {
+        Ok(kfile) => uefi::println!("kernel size is {:?}", kfile.len()),
+        Err(err) => {
+            uefi::println!("couldn't read kernel, {}", err)
+        }
+    }
+}
 
 #[entry]
 fn main() -> Status {
     uefi::helpers::init().unwrap();
 
     uefi::println!("booted");
-    uefi::boot::stall(core::time::Duration::from_secs(10));
+    load_kernel();
+    // acpi::parse_acpi();
+
+    uefi::boot::stall(core::time::Duration::from_secs(999));
 
     return Status::SUCCESS;
 }

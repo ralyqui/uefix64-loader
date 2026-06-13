@@ -1,5 +1,5 @@
 [workspace]
-members = ["bootloader", "xtask"]
+members = ["bootloader", "kernel", "xtask"]
 resolver = "3"
 
 [profile.dev]

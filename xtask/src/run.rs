@@ -7,14 +7,13 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::process::Command;
 
 const DISK_IMG_PATH: &str = "disk.img";
+const BOOTLOADER_PATH: &str = "target/x86_64-unknown-uefi/debug/bootloader.efi";
+const KERNEL_PATH: &str = "target/x86_64-unknown-none/debug/kernel";
 
 fn main() -> Result<()> {
     build_bootloader()?;
     create_disk_image(DISK_IMG_PATH)?;
-    inject_bootloader(
-        DISK_IMG_PATH,
-        "target/x86_64-unknown-uefi/debug/bootloader.efi",
-    )?;
+    inject_bootloader(DISK_IMG_PATH, BOOTLOADER_PATH, KERNEL_PATH)?;
 
     run_qemu(DISK_IMG_PATH)?;
     Ok(())
@@ -79,7 +78,7 @@ fn write_mbr(mut f: &File, img_size: &u64) -> Result<()> {
     Ok(())
 }
 
-fn inject_bootloader(img_path: &str, efi_path: &str) -> Result<()> {
+fn inject_bootloader(img_path: &str, efi_path: &str, kernel_path: &str) -> Result<()> {
     let mut f = OpenOptions::new().read(true).write(true).open(img_path)?;
 
     let (offset, size) = {
@@ -111,8 +110,16 @@ fn inject_bootloader(img_path: &str, efi_path: &str) -> Result<()> {
     let mut buffer = Vec::new();
     src.read_to_end(&mut buffer)?;
     dest.write_all(&buffer)?;
-    let _ = dest.flush();
 
+    let mut dest_kernel = root.create_file("kernel.elf")?;
+    let mut src_kernel =
+        File::open(kernel_path).context("Could not find compiled kernel binary")?;
+
+    let mut buffer = Vec::new();
+    src_kernel.read_to_end(&mut buffer)?;
+    dest_kernel.write_all(&buffer)?;
+
+    let _ = dest.flush();
     println!("Finished fs setup with bootloader .efi");
     Ok(())
 }
