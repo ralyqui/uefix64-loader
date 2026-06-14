@@ -21,13 +21,34 @@ fn load_kernel() {
     let path = "kernel.elf";
     let path: CString16 = CString16::try_from(path).unwrap();
 
-    match fs.read(path.as_ref()) {
-        Ok(kfile) => uefi::println!("kernel size is {:?}", kfile.len()),
-        Err(err) => {
-            uefi::println!("couldn't read kernel, {}", err)
+    let entry_offset = match fs.read(path.as_ref()) {
+        Ok(kfile) => {
+            uefi::println!("kernel size is {:?}", kfile.len());
+            let f = xmas_elf::ElfFile::new(&kfile);
+
+            if let Ok(f_content) = f {
+                uefi::println!("Entry point is {}", f_content.header.pt2.entry_point());
+
+                let header = f_content
+                    .program_iter()
+                    .find(|header| header.flags().is_execute())
+                    .map(|h| h.offset());
+
+                header
+            } else {
+                None
+            }
         }
-    }
+        Err(err) => {
+            uefi::println!("couldn't read kernel, {}", err);
+            None
+        }
+    };
+
+    // let address = jmp_kernel(address);
 }
+
+fn jmp_kernel(address: u64) {}
 
 #[entry]
 fn main() -> Status {
