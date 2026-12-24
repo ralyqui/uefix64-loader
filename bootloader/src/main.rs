@@ -1,7 +1,10 @@
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
 mod acpi;
+mod elf;
 
 #[global_allocator]
 static GLOBAL_ALLOC: allocator::Allocator = allocator::Allocator;
@@ -24,23 +27,13 @@ fn load_kernel() {
     match fs.read(path.as_ref()) {
         Ok(kfile) => {
             uefi::println!("kernel size is {:?}", kfile.len());
-            let f = xmas_elf::ElfFile::new(&kfile);
 
-            if let Ok(f_content) = f {
-                uefi::println!("Entry point is {}", f_content.header.pt2.entry_point());
-
-                let offset = f_content
-                    .program_iter()
-                    .find(|header| header.flags().is_execute())
-                    .map(|h| h.offset());
-
-                // @todo: properly load elf
-                let base = kfile.as_ptr() as u64;
-                let address = base + offset.unwrap();
-
-                jmp_kernel(address);
-            } else {
-                uefi::println!("Couldn't find exec header");
+            match elf::load(&kfile) {
+                Ok(entry) => {
+                    uefi::println!("Entry point is {:#x}", entry);
+                    jmp_kernel(entry);
+                }
+                Err(err) => uefi::println!("couldn't load kernel, {}", err),
             }
         }
         Err(err) => {
@@ -49,7 +42,7 @@ fn load_kernel() {
     };
 }
 
-fn jmp_kernel(address: u64) {
+fn jmp_kernel(address: u64) -> ! {
     unsafe {
         core::arch::asm!("cli", options(nomem, nostack));
 

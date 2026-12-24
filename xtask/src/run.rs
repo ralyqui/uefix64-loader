@@ -11,7 +11,8 @@ const BOOTLOADER_PATH: &str = "target/x86_64-unknown-uefi/debug/bootloader.efi";
 const KERNEL_PATH: &str = "target/x86_64-unknown-none/debug/kernel";
 
 fn main() -> Result<()> {
-    build_bootloader()?;
+    build("build-bl", "Bootloader")?;
+    build("build-kernel", "Kernel")?;
     create_disk_image(DISK_IMG_PATH)?;
     inject_bootloader(DISK_IMG_PATH, BOOTLOADER_PATH, KERNEL_PATH)?;
 
@@ -19,17 +20,17 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn build_bootloader() -> Result<()> {
+fn build(cargo_alias: &str, name: &str) -> Result<()> {
     let status = Command::new("cargo")
-        .args(["build-bl"])
+        .arg(cargo_alias)
         .status()
         .context("Failed to run cargo build")?;
 
     if !status.success() {
-        return Err(anyhow::anyhow!("Bootloader build failed"));
+        return Err(anyhow::anyhow!("{name} build failed"));
     }
 
-    println!("Bootloader built");
+    println!("{name} built");
     Ok(())
 }
 
