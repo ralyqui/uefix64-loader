@@ -4,5 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+boot-info = { path = "../boot-info" }
 uefi = {version = "0.37.0", features = ["alloc"]}
 xmas-elf = "0.10.0"

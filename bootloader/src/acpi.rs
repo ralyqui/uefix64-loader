@@ -5,12 +5,7 @@ const RSDP_XSDT_ADDRESS_OFFSET: usize = 24;
 const TABLE_LENGTH_OFFSET: usize = 4;
 const TABLE_HEADER_SIZE: usize = 36;
 
-pub fn parse_acpi() {
-    let Some(rsdp) = find_rsdp() else {
-        println!("Couldn't find ACPI 2.0 RSDP");
-        return;
-    };
-
+pub fn parse_acpi(rsdp: *const u8) {
     unsafe {
         let xsdt = read::<u64>(rsdp, RSDP_XSDT_ADDRESS_OFFSET) as *const u8;
         let xsdt_length = read::<u32>(xsdt, TABLE_LENGTH_OFFSET) as usize;
@@ -23,7 +18,7 @@ pub fn parse_acpi() {
     }
 }
 
-fn find_rsdp() -> Option<*const u8> {
+pub fn find_rsdp() -> Option<*const u8> {
     uefi::system::with_config_table(|entries| {
         entries
             .iter()
