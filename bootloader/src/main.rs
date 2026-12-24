@@ -57,8 +57,8 @@ fn main() -> Status {
     uefi::helpers::init().unwrap();
 
     uefi::println!("booted");
+    acpi::parse_acpi();
     load_kernel();
-    // acpi::parse_acpi();
 
     uefi::boot::stall(core::time::Duration::from_secs(999));
 
